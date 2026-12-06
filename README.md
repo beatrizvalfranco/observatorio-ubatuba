@@ -17,6 +17,10 @@ consultável e aplica regras abertas para apontar despesas que merecem um olhar 
 | [TCE-SP: dados abertos](https://transparencia.tce.sp.gov.br/conjunto-de-dados) | Despesas de todos os municípios paulistas, um arquivo por ano (2008 em diante), com histórico, fornecedor, função, programa, elemento e modalidade de licitação | ✅ coletado |
 | [TCE-SP: API](https://transparencia.tce.sp.gov.br/api) | Despesas do mês corrente (sem histórico nem classificação) | planejado |
 | [PNCP](https://pncp.gov.br) | Licitações, contratos, atas e aditivos | planejado |
+| [Portal da Transparência de Ubatuba](https://transparencia.ubatuba.sp.gov.br) | Despesas do ano corrente quase em tempo real, contratos e atas | planejado |
+| [Receita Federal: CNPJ](https://dados.gov.br/dados/conjuntos-dados/cadastro-nacional-da-pessoa-juridica---cnpj) | Data de abertura, atividades e sócios dos fornecedores | planejado |
+| [Portal do Terceiro Setor](https://terceirosetor.ubatuba.sp.gov.br) | Parcerias com OSCs: o repasse aparece no TCE, a aplicação do dinheiro não | planejado |
+| EMDURB | Gastos da empresa municipal, que não vêm no arquivo do TCE | planejado |
 
 ## Como rodar
 
@@ -77,6 +81,32 @@ Limitações conhecidas dos dados do TCE:
 - Para pessoa física, o identificador é um código interno do município, não o CPF.
 - A modalidade é informada pelo município e pode estar errada: em 2025, Ubatuba registrou só 8
   empenhos como "pregão eletrônico" e 1.522 como "pregão presencial".
+
+## Regras de alerta
+
+Cada regra é um modelo dbt em `dbt/models/gold/alertas/`, e a tabela `gold.alertas` reúne todas,
+com uma explicação em português para cada caso. As regras olham só para pessoas jurídicas e
+para despesas contratadas no mercado (ficam de fora folha, dívida, tributos, concessionárias e
+repasses a entidades sem fins lucrativos).
+
+| Regra | O que aponta | Gravidade |
+|---|---|---|
+| `fracionamento` | 3 ou mais dispensas para o mesmo fornecedor e tipo de despesa no ano, cada uma abaixo do limite de dispensa, mas que somadas passam dele | média; alta acima de 3x o limite |
+| `dispensa_no_limite` | Dispensa com valor entre 90% e 100% do limite | baixa |
+| `contratacao_direta_recorrente` | Fornecedor contratado sem licitação pelo mesmo órgão em 3 ou mais anos, somando R$ 500 mil ou mais | média |
+| `concentracao_fornecedor` | Fornecedor com 60% ou mais do gasto de um tipo de despesa no órgão (gasto acima de R$ 1 milhão, 3 ou mais fornecedores) | baixa |
+| `crescimento_atipico` | Tipo de despesa que triplicou em relação à média dos anos anteriores, com aumento de R$ 1 milhão ou mais | média |
+| `fornecedor_salto` | Fornecedor que passa a receber R$ 500 mil ou mais num ano, depois de nunca ter passado de 10% disso | baixa; média se a maior parte foi sem licitação |
+| `devolucao_convenio` | Devolução de R$ 50 mil ou mais de convênio ou transferência | média |
+| `carona_outro_municipio` | Adesão a ata de registro de preços de outro município, a partir de R$ 100 mil | baixa |
+
+Os limites de dispensa por ano estão em `dbt/seeds/limites_dispensa.csv`. A regra usa os
+valores da Lei 14.133 em todos os anos; até 2023 a Lei 8.666 ainda podia ser usada, com limites
+menores, então a regra é conservadora.
+
+```bash
+duckdb data/observatorio.duckdb -c "select gravidade, explicacao from gold.alertas order by valor desc limit 20"
+```
 
 ## Desenvolvimento
 
