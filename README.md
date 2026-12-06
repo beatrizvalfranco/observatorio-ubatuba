@@ -152,6 +152,23 @@ menores, então a regra é conservadora.
 duckdb data/observatorio.duckdb -c "select gravidade, explicacao from gold.alertas order by valor desc limit 20"
 ```
 
+## Coleta automática
+
+O workflow `.github/workflows/coleta.yml` roda no GitHub Actions:
+
+| Quando | O que coleta |
+|---|---|
+| Toda segunda, 6h | API do TCE (ano corrente) e os 2 últimos meses do portal |
+| Todo dia 16, 7h | Também os arquivos anuais do TCE dos 2 últimos anos, o cadastro da Receita e o portal do ano inteiro |
+
+Depois de coletar, monta a base com o dbt (o que já roda os testes) e escreve no resumo da
+execução quantos alertas cada regra gerou. Para rodar na hora, use "Run workflow" na aba
+Actions; marque "Coleta completa" para incluir tudo.
+
+A bronze fica no cache do Actions entre as execuções, e não no repositório, porque tem nomes de
+pessoas físicas. Se o cache expirar, a execução seguinte baixa de novo o que falta (a primeira
+leva cerca de 2 horas).
+
 ## Desenvolvimento
 
 ```bash

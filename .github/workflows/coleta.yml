@@ -1,0 +1,145 @@
+# Coleta as fontes, monta a base e roda as regras de alerta.
+#
+# Toda segunda: API do TCE (ano corrente) e os 2 últimos meses do Portal da Transparência.
+# Todo dia 16: também os arquivos anuais do TCE dos 2 últimos anos (o TCE ainda os corrige), o
+# cadastro da Receita (publicado por volta do dia 15) e o portal do ano inteiro.
+#
+# A bronze fica no cache do Actions entre as execuções, e não no repositório, porque tem nomes de
+# pessoas físicas (beneficiários, prestadores, MEIs). Se o cache expirar, a execução seguinte
+# baixa de novo o que falta.
+name: Coleta
+
+on:
+  schedule:
+    - cron: "0 9 * * 1"   # segunda, 6h em Brasília
+    - cron: "0 10 16 * *" # dia 16, 7h em Brasília
+  workflow_dispatch:
+    inputs:
+      completa:
+        description: "Coleta completa (arquivos anuais, Receita e portal do ano inteiro)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: coleta
+  cancel-in-progress: false
+
+env:
+  PRIMEIRO_ANO: 2021
+  IBGE: "3555406"
+
+jobs:
+  coleta:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Instala dependências
+        run: |
+          uv sync
+          uv run playwright install --with-deps chromium
+
+      - name: Restaura a bronze
+        uses: actions/cache/restore@v4
+        with:
+          path: data/bronze
+          key: bronze-${{ github.run_id }}
+          restore-keys: bronze-
+
+      - name: Define o tipo de coleta
+        run: |
+          completa=false
+          if [ "${{ github.event.schedule }}" = "0 10 16 * *" ] || [ "${{ inputs.completa }}" = "true" ]; then
+            completa=true
+          fi
+          {
+            echo "COMPLETA=$completa"
+            echo "ANO=$(date +%Y)"
+            echo "MES=$(date +%-m)"
+          } >> "$GITHUB_ENV"
+
+      - name: Arquivos anuais do TCE
+        run: |
+          # Anos sem bronze e, na coleta completa, os 2 últimos anos fechados. O arquivo do ano
+          # anterior pode ainda não existir no começo do ano: aí a falha é tolerada.
+          for ano in $(seq "$PRIMEIRO_ANO" $((ANO - 1))); do
+            arquivo="data/bronze/tce/despesas/ano=$ano/despesas_$IBGE.csv.gz"
+            if [ ! -f "$arquivo" ] || { [ "$COMPLETA" = true ] && [ "$ano" -ge $((ANO - 2)) ]; }; then
+              if ! uv run observatorio despesas-anuais "$ano"; then
+                [ "$ano" -eq $((ANO - 1)) ] || exit 1
+                echo "::warning::arquivo anual de $ano ainda não publicado"
+              fi
+            fi
+          done
+
+      - name: API do TCE
+        run: |
+          uv run observatorio despesas-mensais "$ANO"
+          # Enquanto o arquivo anual do ano anterior não sai, os últimos meses vêm da API.
+          if [ ! -f "data/bronze/tce/despesas/ano=$((ANO - 1))/despesas_$IBGE.csv.gz" ]; then
+            uv run observatorio despesas-mensais $((ANO - 1))
+          fi
+
+      - name: Portal da Transparência
+        # O portal é lento e às vezes cai; a falha não impede o resto da coleta.
+        continue-on-error: true
+        run: |
+          if [ "$COMPLETA" = true ] || [ ! -d "data/bronze/portal/despesas/ano=$ANO" ]; then
+            uv run observatorio portal "$ANO"
+          else
+            uv run observatorio portal "$ANO" --meses $(seq $((MES > 1 ? MES - 1 : 1)) "$MES")
+          fi
+
+      - name: Garante um arquivo do portal
+        # Se o portal falhou e não há nenhum mês na bronze, o dbt não acharia arquivos para ler.
+        # Um arquivo só com o cabeçalho deixa a base ser montada sem o detalhe do portal.
+        run: |
+          if [ -z "$(find data/bronze/portal -name '*.csv.gz' 2>/dev/null)" ]; then
+            uv run python -c "
+          from pathlib import Path
+          from observatorio import portal
+          portal.convert_export(';'.join(portal.COLUMNS).encode('latin-1'),
+                                Path('data/bronze/portal/despesas/ano=0/mes=00/detalhe.csv.gz'))
+          "
+          fi
+
+      - name: Cadastro CNPJ da Receita
+        run: |
+          if [ "$COMPLETA" = true ] || [ ! -f data/bronze/receita/referencia.txt ]; then
+            uv run observatorio cnpj
+          fi
+
+      - name: Salva a bronze
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: data/bronze
+          key: bronze-${{ github.run_id }}
+
+      - name: Monta a base e roda as regras
+        working-directory: dbt
+        run: |
+          uv run dbt deps --profiles-dir .
+          uv run dbt build --profiles-dir .
+
+      - name: Resumo dos alertas
+        # Só contagens: a explicação dos alertas pode ter nomes de pessoas físicas.
+        run: |
+          uv run python - >> "$GITHUB_STEP_SUMMARY" <<'EOF'
+          import duckdb
+
+          con = duckdb.connect("data/observatorio.duckdb", read_only=True)
+          rows = con.execute("""
+              select regra, gravidade, count(*), count(*) filter (where ano = year(current_date))
+              from gold.alertas group by all order by 3 desc
+          """).fetchall()
+          print("## Alertas\n\n| Regra | Gravidade | Total | Ano corrente |\n|---|---|---|---|")
+          for regra, gravidade, total, ano in rows:
+              print(f"| `{regra}` | {gravidade} | {total} | {ano} |")
+          EOF
