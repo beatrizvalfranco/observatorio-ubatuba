@@ -12,6 +12,8 @@ with por_ano as (
         sum(valor_empenhado_liquido) filter (
             where modalidade in ('DISPENSA DE LICITAÇÃO', 'INEXIGÍVEL')
         ) as valor_direto,
+        -- No ano corrente (API do TCE) a modalidade não é conhecida.
+        count(modalidade) > 0 as tem_modalidade,
         string_agg(empenho, ', ' order by data_empenho) as empenhos
     from {{ ref('empenhos') }}
     where {{ elegivel_alerta() }}
@@ -33,9 +35,11 @@ select
     id_fornecedor as chave,
     format(
         '{} foi aberta em {} e recebeu o primeiro empenho de {} {} dias depois. Recebeu {} no '
-        || 'ano, {}% sem licitação.',
+        || 'ano{}.',
         fornecedor, strftime(data_abertura_empresa, '%d/%m/%Y'), ano, dias, {{ brl('valor') }},
-        round(100 * coalesce(valor_direto, 0) / valor)::int
+        case when tem_modalidade
+             then format(', {}% sem licitação', round(100 * coalesce(valor_direto, 0) / valor)::int)
+             else '' end
     ) as explicacao,
     empenhos
 from com_abertura

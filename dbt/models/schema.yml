@@ -2,7 +2,10 @@ version: 2
 
 models:
   - name: despesas
-    description: Eventos de empenho do TCE-SP, tipados. Não some todas as linhas; filtre por evento.
+    description: >
+      Eventos de empenho do TCE-SP, tipados: anos fechados dos arquivos anuais e ano corrente da
+      API (fonte = tce_api), com classificação do Portal da Transparência para a Prefeitura.
+      Não some todas as linhas; filtre por evento.
     columns:
       - name: id_evento
         data_tests: [unique, not_null]
@@ -30,6 +33,30 @@ models:
             combination_of_columns: [codigo_ibge, ano, orgao, empenho]
     columns:
       - name: valor_empenhado
+        data_tests: [not_null]
+
+  - name: elementos
+    description: >
+      Elementos de despesa (8 dígitos) que aparecem nos arquivos anuais do TCE. Um código pode
+      ter mais de uma descrição ao longo dos anos; todas ficam, para o cruzamento com o portal.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [elemento_codigo, elemento]
+    columns:
+      - name: elemento_codigo
+        data_tests: [not_null]
+
+  - name: portal_empenhos
+    description: >
+      Empenhos da Prefeitura no Portal da Transparência, com classificação, licitação, processo e
+      histórico. Completa os dados do ano corrente que vêm da API do TCE.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [ano, empenho]
+    columns:
+      - name: elemento_codigo
         data_tests: [not_null]
 
   - name: fornecedores_cnpj

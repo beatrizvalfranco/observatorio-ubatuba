@@ -15,9 +15,9 @@ consultável e aplica regras abertas para apontar despesas que merecem um olhar 
 | Fonte | O que traz | Status |
 |---|---|---|
 | [TCE-SP: dados abertos](https://transparencia.tce.sp.gov.br/conjunto-de-dados) | Despesas de todos os municípios paulistas, um arquivo por ano (2008 em diante), com histórico, fornecedor, função, programa, elemento e modalidade de licitação | ✅ coletado |
-| [TCE-SP: API](https://transparencia.tce.sp.gov.br/api) | Despesas do mês corrente (sem histórico nem classificação) | planejado |
+| [TCE-SP: API](https://transparencia.tce.sp.gov.br/api) | Despesas do ano corrente, mês a mês, com cerca de um mês de atraso (sem histórico nem classificação) | ✅ coletado |
 | [PNCP](https://pncp.gov.br) | Licitações, contratos, atas e aditivos | planejado |
-| [Portal da Transparência de Ubatuba](https://transparencia.ubatuba.sp.gov.br) | Despesas do ano corrente quase em tempo real, contratos e atas | planejado |
+| [Portal da Transparência de Ubatuba](https://transparencia.ubatuba.sp.gov.br) | Detalhe das despesas da Prefeitura no ano corrente (histórico, elemento, licitação, processo); contratos e atas ainda não | ✅ coletado (despesas) |
 | [Receita Federal: CNPJ](https://dados.gov.br/dados/conjuntos-dados/cadastro-nacional-da-pessoa-juridica---cnpj) | Situação cadastral, abertura, atividades, porte, capital, sócios, contato e MEI dos fornecedores | ✅ coletado |
 | [Portal do Terceiro Setor](https://terceirosetor.ubatuba.sp.gov.br) | Parcerias com OSCs: o repasse aparece no TCE, a aplicação do dinheiro não | planejado |
 | EMDURB | Gastos da empresa municipal, que não vêm no arquivo do TCE | planejado |
@@ -33,6 +33,20 @@ uv run observatorio despesas-anuais 2021 2022 2023 2024 2025
 
 Cada ano baixa um zip de ~2 GB do TCE (todos os municípios), filtra as linhas de Ubatuba em
 cerca de 30 s e apaga o zip. Use `--keep-zip` para mantê-lo e `--ibge CODIGO` para outro município.
+
+Para o ano corrente, que ainda não tem arquivo anual:
+
+```bash
+uv run observatorio despesas-mensais 2026   # API do TCE, ~10 min (a API limita as requisições)
+uv run playwright install chromium          # só na primeira vez
+uv run observatorio portal 2026             # detalhe do Portal da Transparência, ~1 a 8 min por mês
+```
+
+A API do TCE traz valores e CNPJ de todas as entidades, mas não traz histórico, elemento nem
+modalidade. O portal completa histórico, elemento e licitação dos empenhos da Prefeitura,
+cruzando pelo número do empenho. A modalidade de licitação do ano corrente segue desconhecida,
+então as regras que dependem dela (`fracionamento`, `dispensa_no_limite`,
+`contratacao_direta_recorrente`) ainda não olham para o ano corrente.
 
 Para trazer o cadastro da Receita dos fornecedores (depois das despesas, porque usa a lista de
 CNPJs delas):
@@ -64,6 +78,8 @@ duckdb data/observatorio.duckdb -c "select ano, sum(valor_pago) from gold.empenh
 data/
   raw/tce/despesas-2025.zip                             # temporário
   bronze/tce/despesas/ano=2025/despesas_3555406.csv.gz  # linhas do município, como vieram
+  bronze/tce/api/ano=2026/mes=10/despesas_ubatuba.jsonl.gz  # API do TCE, como veio
+  bronze/portal/despesas/ano=2026/mes=09/detalhe.csv.gz # detalhe do portal, como veio
   bronze/receita/empresas/Empresas0.csv.gz              # linhas dos fornecedores, como vieram
   bronze/receita/referencia.txt                         # mês do cadastro da Receita
   observatorio.duckdb                                   # base gerada pelo dbt
@@ -72,6 +88,8 @@ data/
 | Camada | Tabela | Conteúdo |
 |---|---|---|
 | silver | `despesas` | Um evento de empenho por linha, com tipos (data, valor) e o elemento separado em código e descrição |
+| silver | `portal_empenhos` | Empenhos da Prefeitura no portal, com classificação, licitação e histórico |
+| silver | `elementos` | Elementos de despesa dos arquivos anuais, para dar código aos do portal |
 | silver | `fornecedores_cnpj` | Um fornecedor PJ por linha, com o cadastro atual da Receita |
 | silver | `socios_fornecedores` | Quadro societário atual das empresas fornecedoras |
 | gold | `empenhos` | Um empenho por linha, com fornecedor, classificação, histórico e os valores empenhado, anulado, liquidado e pago |

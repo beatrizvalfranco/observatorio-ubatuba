@@ -12,6 +12,27 @@ sources:
           external_location: >-
             read_csv('{{ env_var('OBSERVATORIO_DATA', '../data') }}/bronze/tce/despesas/*/*.csv.gz',
             delim=';', header=true, quote='', all_varchar=true, hive_partitioning=false)
+      - name: tce_api
+        description: >
+          Despesas do ano corrente na API do TCE-SP, mês a mês (ano e mês vêm das pastas).
+          Mesmos eventos do arquivo anual, sem histórico, classificação nem modalidade.
+        meta:
+          external_location: >-
+            read_ndjson_auto('{{ env_var('OBSERVATORIO_DATA', '../data') }}/bronze/tce/api/*/*/*.jsonl.gz',
+            hive_partitioning=true)
+      - name: portal_despesas
+        description: >
+          Detalhe das despesas da Prefeitura no Portal da Transparência, um movimento por linha
+          (ano e mês vêm das pastas). Complementa a API do TCE com histórico, elemento e
+          licitação. Os nomes das colunas substituem o cabeçalho do portal.
+        meta:
+          external_location: >-
+            read_csv('{{ env_var('OBSERVATORIO_DATA', '../data') }}/bronze/portal/despesas/*/*/*.csv.gz',
+            delim=';', header=true, quote='"', all_varchar=true, hive_partitioning=true,
+            names=['orgao', 'unidade', 'funcao', 'subfuncao', 'fonte_recurso', 'despesa', 'acao',
+                   'programa', 'empenho', 'data', 'licitacao', 'fornecedor', 'processo',
+                   'historico', 'elemento', 'subelemento', 'empenhado', 'liquidado', 'pago',
+                   'codigo_despesa'])
 
       # Receita Federal: cadastro CNPJ. Sem cabeçalho e com todos os campos entre aspas; os
       # nomes das colunas seguem o layout oficial (cnpj-metadados.pdf).

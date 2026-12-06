@@ -10,6 +10,8 @@ with por_ano as (
         sum(valor_empenhado_liquido) filter (
             where modalidade in ('DISPENSA DE LICITAÇÃO', 'INEXIGÍVEL')
         ) as valor_direto,
+        -- No ano corrente (API do TCE) a modalidade não é conhecida.
+        count(modalidade) > 0 as tem_modalidade,
         string_agg(empenho, ', ' order by data_empenho) as empenhos
     from {{ ref('empenhos') }}
     where {{ elegivel_alerta() }}
@@ -33,11 +35,14 @@ select
     valor,
     id_fornecedor as chave,
     format(
-        '{} recebeu {} em {}, {}. {}% do valor foi sem licitação.',
+        '{} recebeu {} em {}, {}.{}',
         fornecedor, {{ brl('valor') }}, ano,
         case when maior_anterior = 0 then 'sem nenhum empenho em anos anteriores'
              else 'contra no máximo ' || {{ brl('maior_anterior') }} || ' por ano antes' end,
-        round(100 * coalesce(valor_direto, 0) / valor)::int
+        case when tem_modalidade
+             then format(' {}% do valor foi sem licitação.',
+                         round(100 * coalesce(valor_direto, 0) / valor)::int)
+             else '' end
     ) as explicacao,
     empenhos
 from com_historico

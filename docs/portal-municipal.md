@@ -60,9 +60,20 @@ fonte de recurso, despesa, projeto, programa, **empenho, data, licitação, forn
 histórico**, elemento, subelemento, empenhado, liquidado e pago. Exporta CSV com
 `IR[ir_6_totalizador]_CSV`.
 
+O detalhe de um mês inteiro (lupa da consulta "Mensal") carrega em 1 a 8 minutos (janeiro, com
+os empenhos anuais, é o mais pesado). É o que `observatorio portal ANO` usa. Os números de
+empenho casam com os da API do TCE ("00033/2026" no portal, "33-2026" no TCE): em setembro de
+2026, 2.801 de 2.802.
+
+## Atualização
+
+Em 06/12/2026, o total mensal do portal tinha outubro incompleto (R$ 8,9 milhões empenhados,
+contra R$ 30 a 100 milhões nos outros meses) e novembro vazio, enquanto a API do TCE já tinha
+outubro completo. Ou seja, o portal estava mais atrasado que o TCE, apesar de a LC 131/2009
+exigir a publicação em tempo real.
+
 ## Pendências
 
-- **Atualização:** os detalhamentos baixados em 06/12/2026 iam só até meados de outubro, e o
-  detalhamento de novembro e dezembro veio vazio. Confirmar se o portal está mesmo atrasado
-  ou se foi falha da consulta.
+- Modalidade de licitação do ano corrente: o detalhe traz só o número da licitação. A página 3
+  (licitações e dispensas) deve permitir cruzar o número com a modalidade.
 - IDs das outras entidades (Fundart, Fundac, Câmara, IPMU).

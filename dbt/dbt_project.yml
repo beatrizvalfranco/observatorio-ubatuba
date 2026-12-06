@@ -16,5 +16,8 @@ models:
       +materialized: table
 
 vars:
+  # Município da API do TCE (o arquivo anual traz esses campos em cada linha).
+  codigo_ibge: "3555406"
+  municipio: "Ubatuba"
   # Natureza jurídica "Consórcio de Sociedades" na tabela da Receita.
   natureza_consorcio: "2151"
