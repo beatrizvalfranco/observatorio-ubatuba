@@ -31,3 +31,38 @@ models:
     columns:
       - name: valor_empenhado
         data_tests: [not_null]
+
+  - name: alertas
+    description: >
+      Alertas de todas as regras, num formato só, com uma explicação em português. Um alerta é
+      uma hipótese a investigar, nunca a prova de uma irregularidade.
+    columns:
+      - name: alerta_id
+        description: Identificador estável (hash de regra, ano, órgão, fornecedor e chave).
+        data_tests: [unique, not_null]
+      - name: regra
+        data_tests:
+          - accepted_values:
+              arguments:
+                values:
+                  - fracionamento
+                  - dispensa_no_limite
+                  - contratacao_direta_recorrente
+                  - concentracao_fornecedor
+                  - crescimento_atipico
+                  - fornecedor_salto
+                  - devolucao_convenio
+                  - carona_outro_municipio
+      - name: gravidade
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [alta, media, baixa]
+      - name: explicacao
+        data_tests: [not_null]
+
+seeds:
+  - name: limites_dispensa
+    description: >
+      Limites de dispensa de licitação por valor (Lei 14.133/2021, art. 75, I e II),
+      atualizados anualmente por decreto federal.
