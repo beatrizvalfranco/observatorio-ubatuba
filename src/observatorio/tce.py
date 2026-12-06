@@ -9,12 +9,19 @@ O CSV vem em Latin-1, separado por `;`, sem aspas e com CRLF. O histórico da de
 A bronze guarda as linhas do município como vieram, só convertidas para UTF-8 com LF:
     data/bronze/tce/despesas/ano=2025/despesas_3555406.csv.gz
 
-Fonte: https://transparencia.tce.sp.gov.br/conjunto-de-dados
+O arquivo do ano corrente só sai depois que o ano fecha. Para ele, a API do TCE traz os mesmos
+eventos mês a mês (cerca de um mês de atraso), mas sem histórico, classificação nem modalidade:
+    data/bronze/tce/api/ano=2026/mes=10/despesas_ubatuba.jsonl.gz
+
+Fontes: https://transparencia.tce.sp.gov.br/conjunto-de-dados
+        https://transparencia.tce.sp.gov.br/api
 """
 
 import gzip
 import io
+import json
 import logging
+import time
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -22,6 +29,7 @@ from pathlib import Path
 import requests
 
 BASE_URL = "https://transparencia.tce.sp.gov.br/sites/default/files/conjunto-dados"
+API_URL = "https://transparencia.tce.sp.gov.br/api/json/despesas"
 SOURCE_ENCODING = "latin-1"
 IBGE_COLUMN = "codigo_municipio_ibge"
 
@@ -107,3 +115,52 @@ def filter_municipality(zip_path: Path, ibge: str, out_path: Path) -> FilterResu
 
 def bronze_path(bronze_dir: Path, year: int, ibge: str) -> Path:
     return bronze_dir / "tce" / "despesas" / f"ano={year}" / f"despesas_{ibge}.csv.gz"
+
+
+def api_url(municipio: str, year: int, month: int) -> str:
+    return f"{API_URL}/{municipio}/{year}/{month}"
+
+
+def fetch_api_month(
+    municipio: str, year: int, month: int, session=None, retries: int = 5, wait: float = 30
+) -> list[dict]:
+    """Despesas de um mês na API do TCE. Lista vazia se o mês ainda não foi publicado.
+
+    A API limita o número de requisições e responde "Too many requests." quando passa do
+    limite; nesse caso, espera e tenta de novo.
+    """
+    session = session or requests.Session()
+    url = api_url(municipio, year, month)
+    for attempt in range(1, retries + 1):
+        resp = session.get(url, timeout=300)
+        if resp.status_code == 429 or resp.text.startswith("Too many requests"):
+            log.info("limite de requisições da API, esperando %.0f s", wait * attempt)
+            time.sleep(wait * attempt)
+            continue
+        resp.raise_for_status()
+        rows = resp.json()
+        if not isinstance(rows, list):
+            raise ValueError(f"{url}: resposta inesperada: {resp.text[:200]!r}")
+        return rows
+    raise RuntimeError(f"{url}: limite de requisições depois de {retries} tentativas")
+
+
+def write_jsonl(rows: list[dict], out_path: Path) -> FilterResult:
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    partial = out_path.with_name(out_path.name + ".part")
+    with gzip.open(partial, "wt", encoding="utf-8") as out:
+        for row in rows:
+            out.write(json.dumps(row, ensure_ascii=False) + "\n")
+    partial.rename(out_path)
+    return FilterResult(rows=len(rows), path=out_path)
+
+
+def api_bronze_path(bronze_dir: Path, municipio: str, year: int, month: int) -> Path:
+    return (
+        bronze_dir
+        / "tce"
+        / "api"
+        / f"ano={year}"
+        / f"mes={month:02d}"
+        / (f"despesas_{municipio}.jsonl.gz")
+    )

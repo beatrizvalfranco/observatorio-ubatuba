@@ -17,6 +17,11 @@ observatorio = "observatorio.main:main"
 dbt = [
     "dbt-duckdb>=1.9",
 ]
+# Coleta do Portal da Transparência (navegador automatizado). Depois de instalar, rode uma vez
+# `uv run playwright install chromium`.
+portal = [
+    "playwright>=1.48",
+]
 dev = [
     "pytest>=8.0",
     "responses>=0.25",
@@ -24,8 +29,8 @@ dev = [
 ]
 
 [tool.uv]
-# `uv sync` já instala o dbt e as ferramentas de desenvolvimento.
-default-groups = ["dbt", "dev"]
+# `uv sync` já instala o dbt, o Playwright e as ferramentas de desenvolvimento.
+default-groups = ["dbt", "portal", "dev"]
 
 [build-system]
 requires = ["hatchling"]

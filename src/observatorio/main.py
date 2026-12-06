@@ -1,20 +1,26 @@
 """Ponto de entrada da coleta.
 
 observatorio despesas-anuais ANO [ANO ...] [--ibge CODIGO] [--force]
+observatorio despesas-mensais ANO [--meses M ...]
+observatorio portal ANO [--meses M ...]
 observatorio cnpj [--mes AAAA-MM]
 """
 
 import argparse
+import datetime
 import logging
 import sys
+import time
 from pathlib import Path
 
 import duckdb
 
-from observatorio import receita, tce
+from observatorio import portal, receita, tce
 
 # Código IBGE de Ubatuba. Parametrizável para permitir comparar com outros municípios.
 UBATUBA_IBGE = "3555406"
+# Nome do município na URL da API do TCE.
+UBATUBA_API = "ubatuba"
 
 
 def main() -> int:
@@ -34,6 +40,36 @@ def main() -> int:
         "--keep-zip", action="store_true", help="Mantém o zip do TCE (~2 GB) depois de filtrar"
     )
 
+    mensais = sub.add_parser(
+        "despesas-mensais",
+        help="Despesas do ano corrente, mês a mês, pela API do TCE-SP (sem histórico)",
+    )
+    mensais.add_argument("year", type=int, metavar="ANO")
+    mensais.add_argument(
+        "--meses", nargs="+", type=int, metavar="M", help="Padrão: todos até o mês atual"
+    )
+    mensais.add_argument("--municipio", default=UBATUBA_API, help="Nome do município na API")
+    mensais.add_argument("--data-dir", default="data", type=Path)
+    mensais.add_argument(
+        "--pausa", type=float, default=30, help="Segundos entre meses, para não sobrecarregar a API"
+    )
+
+    det = sub.add_parser(
+        "portal",
+        help="Detalhe das despesas no Portal da Transparência (histórico, elemento, licitação)",
+    )
+    det.add_argument("year", type=int, metavar="ANO")
+    det.add_argument(
+        "--meses", nargs="+", type=int, metavar="M", help="Padrão: todos até o mês atual"
+    )
+    det.add_argument("--data-dir", default="data", type=Path)
+    det.add_argument(
+        "--pausa",
+        type=float,
+        default=30,
+        help="Segundos entre meses, para não sobrecarregar o portal",
+    )
+
     cnpj = sub.add_parser(
         "cnpj", help="Cadastro CNPJ da Receita, só dos fornecedores já coletados do TCE"
     )
@@ -51,6 +87,10 @@ def main() -> int:
 
     if args.command == "cnpj":
         return run_cnpj(args, log)
+    if args.command == "despesas-mensais":
+        return run_mensais(args, log)
+    if args.command == "portal":
+        return run_portal(args, log)
 
     raw_dir = args.data_dir / "raw" / "tce"
     bronze_dir = args.data_dir / "bronze"
@@ -62,6 +102,43 @@ def main() -> int:
         log.info("%d: %d linhas -> %s", year, result.rows, result.path)
         if not args.keep_zip:
             zip_path.unlink()
+    return 0
+
+
+def months_until_today(year: int) -> range:
+    today = datetime.date.today()
+    return range(1, (today.month if year == today.year else 12) + 1)
+
+
+def run_portal(args, log) -> int:
+    bronze_dir = args.data_dir / "bronze"
+    for i, month in enumerate(args.meses or months_until_today(args.year)):
+        if i:
+            time.sleep(args.pausa)
+        raw = portal.fetch_month_detail(args.year, month)
+        out = portal.bronze_path(bronze_dir, args.year, month)
+        rows = portal.convert_export(raw, out)
+        if rows == 0:
+            out.unlink()
+            log.info("%d/%02d: sem movimentos no portal", args.year, month)
+            continue
+        log.info("%d/%02d: %d movimentos -> %s", args.year, month, rows, out)
+    return 0
+
+
+def run_mensais(args, log) -> int:
+    months = args.meses or months_until_today(args.year)
+    bronze_dir = args.data_dir / "bronze"
+    for i, month in enumerate(months):
+        if i:
+            time.sleep(args.pausa)
+        rows = tce.fetch_api_month(args.municipio, args.year, month)
+        if not rows:
+            log.info("%d/%02d: ainda não publicado", args.year, month)
+            continue
+        out = tce.api_bronze_path(bronze_dir, args.municipio, args.year, month)
+        result = tce.write_jsonl(rows, out)
+        log.info("%d/%02d: %d linhas -> %s", args.year, month, result.rows, result.path)
     return 0
 
 

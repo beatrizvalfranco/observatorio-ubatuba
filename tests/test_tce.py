@@ -96,3 +96,52 @@ def test_download_fetches_when_size_differs(tmp_path):
 
     assert path.read_bytes() == b"novozip"
     assert not (tmp_path / "despesas-2025.zip.part").exists()
+
+
+API_ROW = {
+    "orgao": "PREFEITURA MUNICIPAL DE UBATUBA",
+    "mes": "Outubro",
+    "evento": "Empenhado",
+    "nr_empenho": "13020-2026",
+    "id_fornecedor": "CNPJ - PESSOA JURÍDICA - 46482857000196",
+    "nm_fornecedor": "FORNECEDOR LTDA",
+    "dt_emissao_despesa": "23/10/2026",
+    "vl_despesa": "5779,52",
+}
+
+
+@responses.activate
+def test_fetch_api_month_retries_on_rate_limit(monkeypatch):
+    monkeypatch.setattr(tce.time, "sleep", lambda s: None)
+    url = tce.api_url("ubatuba", 2026, 10)
+    responses.get(url, body="Too many requests.")
+    responses.get(url, json=[API_ROW])
+
+    assert tce.fetch_api_month("ubatuba", 2026, 10) == [API_ROW]
+    assert len(responses.calls) == 2
+
+
+@responses.activate
+def test_fetch_api_month_empty_when_not_published():
+    responses.get(tce.api_url("ubatuba", 2026, 11), json=[])
+
+    assert tce.fetch_api_month("ubatuba", 2026, 11) == []
+
+
+@responses.activate
+def test_fetch_api_month_gives_up_after_retries(monkeypatch):
+    monkeypatch.setattr(tce.time, "sleep", lambda s: None)
+    responses.get(tce.api_url("ubatuba", 2026, 10), body="Too many requests.")
+
+    with pytest.raises(RuntimeError, match="limite"):
+        tce.fetch_api_month("ubatuba", 2026, 10, retries=2)
+
+
+def test_write_jsonl_keeps_accents(tmp_path):
+    out = tce.api_bronze_path(tmp_path, "ubatuba", 2026, 10)
+
+    result = tce.write_jsonl([API_ROW], out)
+
+    assert result.rows == 1
+    assert out.parts[-3:] == ("ano=2026", "mes=10", "despesas_ubatuba.jsonl.gz")
+    assert "PESSOA JURÍDICA" in read_gz(out)[0]
