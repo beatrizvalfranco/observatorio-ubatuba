@@ -1,0 +1,16 @@
+name: observatorio
+version: "1.0.0"
+profile: observatorio
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+clean-targets: ["target", "dbt_packages"]
+
+models:
+  observatorio:
+    silver:
+      +schema: silver
+      +materialized: table
+    gold:
+      +schema: gold
+      +materialized: table

@@ -1,0 +1,33 @@
+version: 2
+
+models:
+  - name: despesas
+    description: Eventos de empenho do TCE-SP, tipados. Não some todas as linhas; filtre por evento.
+    columns:
+      - name: id_evento
+        data_tests: [unique, not_null]
+      - name: evento
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [empenhado, reforco, liquidado, pago, anulado]
+      - name: tipo_fornecedor
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [PJ, PF, especial]
+      - name: data
+        data_tests: [not_null]
+      - name: valor
+        data_tests: [not_null]
+
+  - name: empenhos
+    description: Um empenho por linha, com empenhado, anulado, liquidado e pago acumulados.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [codigo_ibge, ano, orgao, empenho]
+    columns:
+      - name: valor_empenhado
+        data_tests: [not_null]

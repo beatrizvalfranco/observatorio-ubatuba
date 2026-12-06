@@ -1,0 +1,14 @@
+version: 2
+
+sources:
+  - name: bronze
+    description: Arquivos da bronze em data/bronze, lidos direto pelo DuckDB.
+    tables:
+      - name: tce_despesas
+        description: >
+          Despesas do município nos arquivos anuais do TCE-SP, como vieram (todas as colunas
+          como texto). Uma linha por evento de empenho.
+        meta:
+          external_location: >-
+            read_csv('{{ env_var('OBSERVATORIO_DATA', '../data') }}/bronze/tce/despesas/*/*.csv.gz',
+            delim=';', header=true, quote='', all_varchar=true, hive_partitioning=false)

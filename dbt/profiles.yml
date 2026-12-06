@@ -1,0 +1,8 @@
+# Banco DuckDB local, num arquivo só. Rode o dbt de dentro da pasta dbt/.
+observatorio:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: "{{ env_var('OBSERVATORIO_DATA', '../data') }}/observatorio.duckdb"
+      threads: 4
