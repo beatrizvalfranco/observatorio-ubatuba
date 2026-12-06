@@ -12,3 +12,87 @@ sources:
           external_location: >-
             read_csv('{{ env_var('OBSERVATORIO_DATA', '../data') }}/bronze/tce/despesas/*/*.csv.gz',
             delim=';', header=true, quote='', all_varchar=true, hive_partitioning=false)
+
+      # Receita Federal: cadastro CNPJ. Sem cabeçalho e com todos os campos entre aspas; os
+      # nomes das colunas seguem o layout oficial (cnpj-metadados.pdf).
+      - name: receita_empresas
+        description: >
+          Empresas (dados da matriz): razão social, natureza jurídica, capital social e porte.
+        meta:
+          external_location: >-
+            read_csv('{{ env_var('OBSERVATORIO_DATA', '../data') }}/bronze/receita/empresas/*.csv.gz',
+            delim=';', header=false, quote='"', escape='"',
+            all_varchar=true,
+            names=['cnpj_basico', 'razao_social', 'natureza_juridica', 'qualificacao_responsavel', 'capital_social', 'porte', 'ente_federativo'])
+      - name: receita_estabelecimentos
+        description: >
+          Estabelecimentos dos fornecedores e a matriz de cada um: situação cadastral, abertura, atividades, endereço e contato.
+        meta:
+          external_location: >-
+            read_csv('{{ env_var('OBSERVATORIO_DATA', '../data') }}/bronze/receita/estabelecimentos/*.csv.gz',
+            delim=';', header=false, quote='"', escape='"',
+            all_varchar=true,
+            names=['cnpj_basico', 'cnpj_ordem', 'cnpj_dv', 'matriz_filial', 'nome_fantasia', 'situacao_cadastral', 'data_situacao_cadastral', 'motivo_situacao', 'cidade_exterior', 'pais', 'data_inicio_atividade', 'cnae_principal', 'cnaes_secundarios', 'tipo_logradouro', 'logradouro', 'numero', 'complemento', 'bairro', 'cep', 'uf', 'municipio', 'ddd_1', 'telefone_1', 'ddd_2', 'telefone_2', 'ddd_fax', 'fax', 'email', 'situacao_especial', 'data_situacao_especial'])
+      - name: receita_socios
+        description: >
+          Sócios das empresas fornecedoras. O CPF de sócio pessoa física vem mascarado pela Receita (***123456**).
+        meta:
+          external_location: >-
+            read_csv('{{ env_var('OBSERVATORIO_DATA', '../data') }}/bronze/receita/socios/*.csv.gz',
+            delim=';', header=false, quote='"', escape='"',
+            all_varchar=true,
+            names=['cnpj_basico', 'tipo_socio', 'nome_socio', 'cnpj_cpf_socio', 'qualificacao_socio', 'data_entrada', 'pais', 'cpf_representante', 'nome_representante', 'qualificacao_representante', 'faixa_etaria'])
+      - name: receita_simples
+        description: >
+          Opção pelo Simples Nacional e pelo MEI (só o período mais recente de cada empresa).
+        meta:
+          external_location: >-
+            read_csv('{{ env_var('OBSERVATORIO_DATA', '../data') }}/bronze/receita/simples/*.csv.gz',
+            delim=';', header=false, quote='"', escape='"',
+            all_varchar=true,
+            names=['cnpj_basico', 'opcao_simples', 'data_opcao_simples', 'data_exclusao_simples', 'opcao_mei', 'data_opcao_mei', 'data_exclusao_mei'])
+      - name: receita_cnaes
+        description: >
+          Tabela de referência: códigos e descrições das atividades econômicas (CNAE).
+        meta:
+          external_location: >-
+            read_csv('{{ env_var('OBSERVATORIO_DATA', '../data') }}/bronze/receita/cnaes/*.csv.gz',
+            delim=';', header=false, quote='"', escape='"',
+            all_varchar=true,
+            names=['codigo', 'descricao'])
+      - name: receita_naturezas
+        description: >
+          Tabela de referência: naturezas jurídicas.
+        meta:
+          external_location: >-
+            read_csv('{{ env_var('OBSERVATORIO_DATA', '../data') }}/bronze/receita/naturezas/*.csv.gz',
+            delim=';', header=false, quote='"', escape='"',
+            all_varchar=true,
+            names=['codigo', 'descricao'])
+      - name: receita_qualificacoes
+        description: >
+          Tabela de referência: qualificações de sócios e responsáveis.
+        meta:
+          external_location: >-
+            read_csv('{{ env_var('OBSERVATORIO_DATA', '../data') }}/bronze/receita/qualificacoes/*.csv.gz',
+            delim=';', header=false, quote='"', escape='"',
+            all_varchar=true,
+            names=['codigo', 'descricao'])
+      - name: receita_motivos
+        description: >
+          Tabela de referência: motivos da situação cadastral.
+        meta:
+          external_location: >-
+            read_csv('{{ env_var('OBSERVATORIO_DATA', '../data') }}/bronze/receita/motivos/*.csv.gz',
+            delim=';', header=false, quote='"', escape='"',
+            all_varchar=true,
+            names=['codigo', 'descricao'])
+      - name: receita_municipios
+        description: >
+          Tabela de referência: municípios (código próprio da Receita, não é o IBGE).
+        meta:
+          external_location: >-
+            read_csv('{{ env_var('OBSERVATORIO_DATA', '../data') }}/bronze/receita/municipios/*.csv.gz',
+            delim=';', header=false, quote='"', escape='"',
+            all_varchar=true,
+            names=['codigo', 'descricao'])

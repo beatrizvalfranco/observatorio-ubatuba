@@ -726,6 +726,7 @@ name = "observatorio-ubatuba"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "duckdb" },
     { name = "requests" },
 ]
 
@@ -734,19 +735,20 @@ dbt = [
     { name = "dbt-duckdb" },
 ]
 dev = [
-    { name = "duckdb" },
     { name = "pytest" },
     { name = "responses" },
     { name = "ruff" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "requests", specifier = ">=2.32" }]
+requires-dist = [
+    { name = "duckdb", specifier = ">=1.1" },
+    { name = "requests", specifier = ">=2.32" },
+]
 
 [package.metadata.requires-dev]
 dbt = [{ name = "dbt-duckdb", specifier = ">=1.9" }]
 dev = [
-    { name = "duckdb", specifier = ">=1.1" },
     { name = "pytest", specifier = ">=8.0" },
     { name = "responses", specifier = ">=0.25" },
     { name = "ruff", specifier = ">=0.6" },

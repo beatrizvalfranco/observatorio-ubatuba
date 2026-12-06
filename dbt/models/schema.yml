@@ -32,6 +32,33 @@ models:
       - name: valor_empenhado
         data_tests: [not_null]
 
+  - name: fornecedores_cnpj
+    description: >
+      Um fornecedor pessoa jurídica por linha, com o cadastro da Receita Federal (situação,
+      abertura, atividades, porte, capital, endereço e contato, Simples e MEI). É uma foto do
+      mês em data/bronze/receita/referencia.txt, não o histórico.
+    columns:
+      - name: cnpj
+        data_tests: [unique, not_null]
+      - name: situacao_cadastral
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [nula, ativa, suspensa, inapta, baixada]
+
+  - name: socios_fornecedores
+    description: >
+      Sócios das empresas fornecedoras (quadro societário atual da Receita). Para pessoa
+      física, o CPF vem mascarado pela Receita.
+    columns:
+      - name: cnpj_basico
+        data_tests: [not_null]
+      - name: tipo_socio
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [PJ, PF, estrangeiro]
+
   - name: alertas
     description: >
       Alertas de todas as regras, num formato só, com uma explicação em português. Um alerta é
