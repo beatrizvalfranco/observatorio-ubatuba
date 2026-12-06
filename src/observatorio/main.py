@@ -143,16 +143,30 @@ def run_mensais(args, log) -> int:
 
 
 def supplier_cnpjs(bronze_dir: Path) -> set[str]:
-    """CNPJs de todos os fornecedores pessoa jurídica na bronze do TCE."""
-    pattern = bronze_dir / "tce" / "despesas" / "*" / "*.csv.gz"
-    rows = duckdb.execute(
-        f"""
-        select distinct nr_identificador_despesa
-        from read_csv('{pattern}', delim=';', header=true, quote='', all_varchar=true)
-        where tp_identificador_despesa = 'CNPJ - PESSOA JURÍDICA'
-        """
-    ).fetchall()
-    return {r[0] for r in rows if r[0] and len(r[0]) == 14}
+    """CNPJs de todos os fornecedores pessoa jurídica na bronze do TCE (anual e API)."""
+    annual = bronze_dir / "tce" / "despesas" / "*" / "*.csv.gz"
+    api = bronze_dir / "tce" / "api" / "*" / "*" / "*.jsonl.gz"
+    cnpjs = set()
+    if list(bronze_dir.glob("tce/despesas/*/*.csv.gz")):
+        rows = duckdb.execute(
+            f"""
+            select distinct nr_identificador_despesa
+            from read_csv('{annual}', delim=';', header=true, quote='', all_varchar=true)
+            where tp_identificador_despesa = 'CNPJ - PESSOA JURÍDICA'
+            """
+        ).fetchall()
+        cnpjs |= {r[0] for r in rows}
+    if list(bronze_dir.glob("tce/api/*/*/*.jsonl.gz")):
+        # "CNPJ - PESSOA JURÍDICA - 46482857000196"
+        rows = duckdb.execute(
+            f"""
+            select distinct regexp_extract(id_fornecedor, '(\\d{{14}})$', 1)
+            from read_ndjson_auto('{api}')
+            where id_fornecedor like 'CNPJ - PESSOA JURÍDICA - %'
+            """
+        ).fetchall()
+        cnpjs |= {r[0] for r in rows}
+    return {c for c in cnpjs if c and len(c) == 14}
 
 
 def run_cnpj(args, log) -> int:
