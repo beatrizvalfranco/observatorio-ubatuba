@@ -14,3 +14,7 @@ models:
     gold:
       +schema: gold
       +materialized: table
+
+vars:
+  # Natureza jurídica "Consórcio de Sociedades" na tabela da Receita.
+  natureza_consorcio: "2151"

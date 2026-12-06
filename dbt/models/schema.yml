@@ -80,6 +80,12 @@ models:
                   - fornecedor_salto
                   - devolucao_convenio
                   - carona_outro_municipio
+                  - empresa_recente
+                  - situacao_cadastral
+                  - mei_acima_limite
+                  - capital_social_baixo
+                  - socios_em_comum
+                  - contato_em_comum
       - name: gravidade
         data_tests:
           - accepted_values:

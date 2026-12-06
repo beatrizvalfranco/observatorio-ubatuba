@@ -9,6 +9,12 @@
     'alerta_fornecedor_salto',
     'alerta_devolucao_convenio',
     'alerta_carona_outro_municipio',
+    'alerta_empresa_recente',
+    'alerta_situacao_cadastral',
+    'alerta_mei_acima_limite',
+    'alerta_capital_social_baixo',
+    'alerta_socios_em_comum',
+    'alerta_contato_em_comum',
 ] %}
 
 with todos as (
