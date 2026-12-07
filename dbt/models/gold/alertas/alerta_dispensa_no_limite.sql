@@ -1,11 +1,13 @@
 -- Dispensa com valor entre 90% e 100% do limite: o valor pode ter sido ajustado para caber
--- na dispensa e evitar a licitação.
+-- na dispensa e evitar a licitação. Ficam de fora as entidades sem fins lucrativos, cujas
+-- parcerias não seguem esses limites.
 with dispensas as (
     select e.*, {{ limite_dispensa() }} as limite
     from {{ ref('empenhos') }} as e
     join {{ ref('limites_dispensa') }} using (ano)
     where {{ elegivel_alerta() }}
       and modalidade = 'DISPENSA DE LICITAÇÃO'
+      and not {{ sem_fins_lucrativos() }}
 )
 
 select

@@ -1,11 +1,14 @@
 -- Várias dispensas para o mesmo fornecedor e o mesmo tipo de despesa no mesmo ano, cada uma
 -- abaixo do limite de dispensa, mas que somadas passam dele (Lei 14.133, art. 75, § 1º).
+-- Ficam de fora as entidades sem fins lucrativos, cujas parcerias não seguem esses limites.
 with dispensas as (
     select e.*, {{ limite_dispensa() }} as limite
     from {{ ref('empenhos') }} as e
     join {{ ref('limites_dispensa') }} using (ano)
     where {{ elegivel_alerta() }}
       and modalidade = 'DISPENSA DE LICITAÇÃO'
+      -- Entidades sem fins lucrativos seguem outra lei (ver macro sem_fins_lucrativos).
+      and not {{ sem_fins_lucrativos() }}
 ),
 
 grupos as (

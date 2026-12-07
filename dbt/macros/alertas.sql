@@ -39,3 +39,13 @@
         else limite_compras_servicos
     end
 {%- endmacro %}
+
+-- Fornecedores sem fins lucrativos (natureza jurídica 3xx na Receita: associações, fundações,
+-- organizações religiosas). Parcerias com essas entidades seguem o Marco das OSCs (Lei
+-- 13.019/2014), não os limites de dispensa da Lei 14.133, e os vários empenhos costumam ser
+-- parcelas de um só convênio ou termo de colaboração.
+{% macro sem_fins_lucrativos(col='id_fornecedor') -%}
+    {{ col }} in (
+        select cnpj from {{ ref('fornecedores_cnpj') }} where natureza_juridica_codigo like '3%'
+    )
+{%- endmacro %}

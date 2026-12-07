@@ -126,8 +126,8 @@ repasses a entidades sem fins lucrativos).
 
 | Regra | O que aponta | Gravidade |
 |---|---|---|
-| `fracionamento` | 3 ou mais dispensas para o mesmo fornecedor e tipo de despesa no ano, cada uma abaixo do limite de dispensa, mas que somadas passam dele | média; alta acima de 3x o limite |
-| `dispensa_no_limite` | Dispensa com valor entre 90% e 100% do limite | baixa |
+| `fracionamento` | 3 ou mais dispensas para o mesmo fornecedor e tipo de despesa no ano, cada uma abaixo do limite de dispensa, mas que somadas passam dele (exceto entidades sem fins lucrativos) | média; alta acima de 3x o limite |
+| `dispensa_no_limite` | Dispensa com valor entre 90% e 100% do limite (exceto entidades sem fins lucrativos) | baixa |
 | `contratacao_direta_recorrente` | Fornecedor contratado sem licitação pelo mesmo órgão em 3 ou mais anos, somando R$ 500 mil ou mais | média |
 | `concentracao_fornecedor` | Fornecedor com 60% ou mais do gasto de um tipo de despesa no órgão (gasto acima de R$ 1 milhão, 3 ou mais fornecedores) | baixa |
 | `crescimento_atipico` | Tipo de despesa que triplicou em relação à média dos anos anteriores, com aumento de R$ 1 milhão ou mais | média |
