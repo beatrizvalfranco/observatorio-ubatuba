@@ -22,6 +22,7 @@ import gzip
 import io
 import logging
 import re
+import time
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -89,20 +90,55 @@ def latest_month(session=None) -> str:
     return max(months)
 
 
-def download(month: str, name: str, size: int, raw_dir: Path, session=None) -> Path:
-    """Baixa `name` da pasta `month`. Pula se o arquivo local já tiver o tamanho remoto."""
+def download(
+    month: str,
+    name: str,
+    size: int,
+    raw_dir: Path,
+    session=None,
+    retries: int = 5,
+    wait: float = 30,
+) -> Path:
+    """Baixa `name` da pasta `month`. Pula se o arquivo local já tiver o tamanho remoto.
+
+    O servidor da Receita às vezes derruba a conexão no meio de um arquivo grande. Nesse caso,
+    espera e continua de onde parou (cabeçalho Range), em vez de recomeçar do zero.
+    """
     target = raw_dir / month / name
     if target.exists() and target.stat().st_size == size:
         log.info("%s já baixado", name)
         return target
     target.parent.mkdir(parents=True, exist_ok=True)
     partial = target.with_name(target.name + ".part")
+    session = _session(session)
+    url = f"{WEBDAV_URL}{month}/{name}"
     log.info("baixando %s/%s (%.0f MB)", month, name, size / 1e6)
-    with _session(session).get(f"{WEBDAV_URL}{month}/{name}", stream=True, timeout=600) as resp:
-        resp.raise_for_status()
-        with partial.open("wb") as f:
-            for chunk in resp.iter_content(chunk_size=8 * 1024 * 1024):
-                f.write(chunk)
+    for attempt in range(1, retries + 1):
+        done = partial.stat().st_size if partial.exists() else 0
+        headers = {"Range": f"bytes={done}-"} if done else {}
+        try:
+            with session.get(url, headers=headers, stream=True, timeout=600) as resp:
+                resp.raise_for_status()
+                # 206: o servidor mandou só o que faltava; 200: mandou o arquivo inteiro.
+                mode = "ab" if resp.status_code == 206 else "wb"
+                with partial.open(mode) as f:
+                    for chunk in resp.iter_content(chunk_size=8 * 1024 * 1024):
+                        f.write(chunk)
+        except (
+            requests.ConnectionError,
+            requests.Timeout,
+            requests.exceptions.ChunkedEncodingError,
+        ) as e:
+            if attempt == retries:
+                raise
+            log.warning("%s: conexão caiu (%s); tentando de novo em %.0f s", name, e, wait)
+            time.sleep(wait)
+            continue
+        if partial.stat().st_size == size:
+            break
+        log.warning("%s: tamanho %d, esperado %d", name, partial.stat().st_size, size)
+    else:
+        raise RuntimeError(f"{name}: download incompleto depois de {retries} tentativas")
     partial.rename(target)
     return target
 

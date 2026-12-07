@@ -2,6 +2,7 @@ import gzip
 import zipfile
 
 import pytest
+import requests
 import responses
 
 from observatorio import receita
@@ -106,3 +107,43 @@ def test_download_skips_when_size_matches(tmp_path):
     receita.download("2026-11", "Cnaes.zip", 10, tmp_path)
 
     assert len(responses.calls) == 0
+
+
+DOWNLOAD_URL = receita.WEBDAV_URL + "2026-11/Socios0.zip"
+
+
+@responses.activate
+def test_download_retries_after_broken_connection(tmp_path, monkeypatch):
+    monkeypatch.setattr(receita.time, "sleep", lambda s: None)
+    responses.get(DOWNLOAD_URL, body=requests.exceptions.ChunkedEncodingError("conexão caiu"))
+    responses.get(DOWNLOAD_URL, body=b"0123456789")
+
+    path = receita.download("2026-11", "Socios0.zip", 10, tmp_path)
+
+    assert path.read_bytes() == b"0123456789"
+    assert len(responses.calls) == 2
+
+
+@responses.activate
+def test_download_resumes_partial_file_with_range(tmp_path):
+    (tmp_path / "2026-11").mkdir()
+    (tmp_path / "2026-11" / "Socios0.zip.part").write_bytes(b"01234")
+    responses.get(
+        DOWNLOAD_URL,
+        body=b"56789",
+        status=206,
+        match=[responses.matchers.header_matcher({"Range": "bytes=5-"})],
+    )
+
+    path = receita.download("2026-11", "Socios0.zip", 10, tmp_path)
+
+    assert path.read_bytes() == b"0123456789"
+
+
+@responses.activate
+def test_download_gives_up_after_retries(tmp_path, monkeypatch):
+    monkeypatch.setattr(receita.time, "sleep", lambda s: None)
+    responses.get(DOWNLOAD_URL, body=requests.exceptions.ConnectionError("fora do ar"))
+
+    with pytest.raises(requests.ConnectionError):
+        receita.download("2026-11", "Socios0.zip", 10, tmp_path, retries=2)

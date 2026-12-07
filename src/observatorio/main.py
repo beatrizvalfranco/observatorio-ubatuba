@@ -115,7 +115,7 @@ def run_portal(args, log) -> int:
     for i, month in enumerate(args.meses or months_until_today(args.year)):
         if i:
             time.sleep(args.pausa)
-        raw = portal.fetch_month_detail(args.year, month)
+        raw = portal.fetch_month_detail(args.year, month, debug_dir=args.data_dir / "debug")
         out = portal.bronze_path(bronze_dir, args.year, month)
         rows = portal.convert_export(raw, out)
         if rows == 0:

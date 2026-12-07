@@ -61,16 +61,22 @@ def convert_export(raw: bytes, out_path: Path) -> int:
     return len(rows) - 1
 
 
-def fetch_month_detail(year: int, month: int, entity: int = 1, timeout_s: int = 1500) -> bytes:
-    """Abre o detalhe do mês no portal e devolve o CSV exportado, como veio."""
+def fetch_month_detail(
+    year: int, month: int, entity: int = 1, timeout_s: int = 1500, debug_dir: Path | None = None
+) -> bytes:
+    """Abre o detalhe do mês no portal e devolve o CSV exportado, como veio.
+
+    Se falhar e `debug_dir` for informado, salva ali uma captura de tela e o HTML da página,
+    para ver o que o portal mostrou (erro, página de bloqueio, lentidão...).
+    """
     # Importado aqui para o resto do pacote funcionar sem o Playwright instalado.
     from playwright.sync_api import sync_playwright
 
     timeout = timeout_s * 1000
     with sync_playwright() as p:
         browser = p.chromium.launch()
+        page = browser.new_context(accept_downloads=True).new_page()
         try:
-            page = browser.new_context(accept_downloads=True).new_page()
             page.goto(monthly_url(year, entity), timeout=timeout)
             month_link = page.locator("table a:has(span.fa-search)", has_text=MONTHS[month - 1])
             month_link.first.click(timeout=120_000)
@@ -79,6 +85,16 @@ def fetch_month_detail(year: int, month: int, entity: int = 1, timeout_s: int = 
             with page.expect_download(timeout=timeout) as download:
                 page.get_by_text("Exportar Dados").first.click()
             return Path(download.value.path()).read_bytes()
+        except Exception:
+            if debug_dir is not None:
+                debug_dir.mkdir(parents=True, exist_ok=True)
+                stem = debug_dir / f"portal_{year}_{month:02d}"
+                page.screenshot(path=f"{stem}.png", full_page=True)
+                Path(f"{stem}.html").write_text(page.content(), encoding="utf-8")
+                log.error(
+                    "portal %d/%02d falhou em %s; página salva em %s", year, month, page.url, stem
+                )
+            raise
         finally:
             browser.close()
 

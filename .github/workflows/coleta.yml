@@ -90,11 +90,24 @@ jobs:
         # O portal é lento e às vezes cai; a falha não impede o resto da coleta.
         continue-on-error: true
         run: |
+          # Diagnóstico: código HTTP e tempo de resposta do portal a partir do GitHub.
+          curl -sS -m 120 -o /dev/null -w "portal: HTTP %{http_code} em %{time_total}s\n" \
+            "https://gpmodubatuba.presconinformatica.com.br/gpmodubt/f?p=104:1:::::ID_ENTIDADE:1" || true
           if [ "$COMPLETA" = true ] || [ ! -d "data/bronze/portal/despesas/ano=$ANO" ]; then
             uv run observatorio portal "$ANO"
           else
             uv run observatorio portal "$ANO" --meses $(seq $((MES > 1 ? MES - 1 : 1)) "$MES")
           fi
+
+      - name: Publica a página do portal que falhou
+        # Captura de tela e HTML da página pública do portal, para entender a falha.
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: portal-debug
+          path: data/debug/
+          retention-days: 7
+          if-no-files-found: ignore
 
       - name: Garante um arquivo do portal
         # Se o portal falhou e não há nenhum mês na bronze, o dbt não acharia arquivos para ler.
