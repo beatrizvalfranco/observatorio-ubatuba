@@ -9,6 +9,9 @@ consultável e aplica regras abertas para apontar despesas que merecem um olhar 
 > **Não é um órgão oficial.** O Observatório Ubatuba não tem vínculo com a Prefeitura, a Câmara
 > ou qualquer partido. Um alerta do projeto é uma hipótese a investigar, nunca a prova de uma
 > irregularidade. Toda análise aponta o documento público de origem.
+>
+> Os dados que identificam pessoas seguem a [política de privacidade](docs/privacidade.md):
+> pessoas físicas não aparecem pelo nome, CPFs são mascarados e sócios não são citados.
 
 ## Fontes
 
@@ -140,7 +143,7 @@ repasses a entidades sem fins lucrativos).
 
 As regras com dados da Receita usam o cadastro **atual**, não o da época do empenho: a Receita
 publica só a situação, o quadro societário e o período de MEI mais recentes. Os nomes de sócios
-pessoa física ficam fora das explicações. Consórcios de empresas ficam fora de `empresa_recente`,
+ficam fora das explicações, como manda a [política de privacidade](docs/privacidade.md). Consórcios de empresas ficam fora de `empresa_recente`,
 `socios_em_comum` e `contato_em_comum`: são criados para um contrato e têm as consorciadas como
 sócias.
 
@@ -175,6 +178,13 @@ leva cerca de 2 horas).
 uv run pytest
 uv run ruff check . && uv run ruff format --check .
 ```
+
+## Contato
+
+Correções, manifestações de pessoas ou empresas citadas e sugestões: abra uma
+[issue](https://github.com/beatrizvalfranco/observatorio-ubatuba/issues) ou escreva para
+[ubatubaobservatorio@gmail.com](mailto:ubatubaobservatorio@gmail.com). Veja a
+[política de privacidade](docs/privacidade.md).
 
 ## Licença
 
